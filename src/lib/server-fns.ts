@@ -3,6 +3,7 @@ import { getDb } from "./db";
 import { ObjectId } from "mongodb";
 import nodemailer from "nodemailer";
 import { z } from "zod";
+import type { HealthCheckFormData, SavedHealthCheck } from "./health-check";
 
 // ── Email config ───────────────────────────────────────────────────────────────
 // All environment variables are now required - no fallbacks for security
@@ -95,6 +96,44 @@ const JobUpdateSchema = z.object({
   estimatedCost: z.number().optional(),
 });
 
+const HealthCheckSchema = z.object({
+  token: z.string(),
+  id: z.string().optional(),
+  customerName: z.string().max(100),
+  registration: z.string().max(20),
+  makeModel: z.string().max(150),
+  mileage: z.string().max(30),
+  motDue: z.string().max(30),
+  serviceOperations: z.array(z.string().max(100)).max(12),
+  inspectionItems: z
+    .array(
+      z.object({
+        itemNumber: z.number().int().min(1).max(50),
+        label: z.string().max(100),
+        status: z.enum(["", "pass", "advise", "fail"]),
+        notes: z.string().max(1000),
+      }),
+    )
+    .length(50),
+  tyrePressures: z.object({
+    front: z.string().max(30),
+    rear: z.string().max(30),
+    spare: z.string().max(30),
+  }),
+  tyreSizes: z.object({
+    front: z.string().max(50),
+    rear: z.string().max(50),
+  }),
+  additionalComments: z.string().max(5000),
+  bodywork: z.object({
+    frontBumper: z.string().max(500),
+    nearside: z.string().max(500),
+    offside: z.string().max(500),
+  }),
+  technicianSignature: z.string().max(150),
+  date: z.string().max(30),
+});
+
 // ── Types ──────────────────────────────────────────────────────────────────────
 export type Submission = {
   _id: string;
@@ -132,6 +171,104 @@ export type Job = {
   updatedAt: string;
   completedAt?: string;
 };
+
+export const saveHealthCheck = createServerFn({ method: "POST" })
+  .validator((data: unknown) => {
+    const result = HealthCheckSchema.safeParse(data);
+    if (!result.success) {
+      throw new Error(`Validation failed: ${result.error.issues.map((e) => e.message).join(", ")}`);
+    }
+    return result.data;
+  })
+  .handler(async ({ data }) => {
+    if (!checkAuth(data.token)) throw new Error("Unauthorized");
+
+    const db = await getDb();
+    const now = new Date();
+    const formData: HealthCheckFormData = {
+      customerName: data.customerName,
+      registration: data.registration,
+      makeModel: data.makeModel,
+      mileage: data.mileage,
+      motDue: data.motDue,
+      serviceOperations: data.serviceOperations,
+      inspectionItems: data.inspectionItems,
+      tyrePressures: data.tyrePressures,
+      tyreSizes: data.tyreSizes,
+      additionalComments: data.additionalComments,
+      bodywork: data.bodywork,
+      technicianSignature: data.technicianSignature,
+      date: data.date,
+    };
+    const record = {
+      ...formData,
+      registration: formData.registration.toUpperCase(),
+      updatedAt: now,
+    };
+
+    if (data.id) {
+      if (!ObjectId.isValid(data.id)) throw new Error("Invalid health check ID");
+      const result = await db
+        .collection("healthChecks")
+        .updateOne({ _id: new ObjectId(data.id) }, { $set: record });
+      if (!result.matchedCount) throw new Error("Health check not found");
+      return { success: true, id: data.id };
+    }
+
+    const result = await db.collection("healthChecks").insertOne({ ...record, createdAt: now });
+    return { success: true, id: result.insertedId.toString() };
+  });
+
+export const getHealthChecks = createServerFn({ method: "POST" })
+  .validator((data: unknown) => data as { token: string })
+  .handler(async ({ data }) => {
+    if (!checkAuth(data.token)) throw new Error("Unauthorized");
+
+    const db = await getDb();
+    const records = await db
+      .collection("healthChecks")
+      .find({})
+      .sort({ createdAt: -1 })
+      .toArray();
+
+    return {
+      records: records.map((record) => ({
+        _id: record._id.toString(),
+        customerName: String(record.customerName || ""),
+        registration: String(record.registration || ""),
+        makeModel: String(record.makeModel || ""),
+        mileage: String(record.mileage || ""),
+        motDue: String(record.motDue || ""),
+        serviceOperations: Array.isArray(record.serviceOperations) ? record.serviceOperations : [],
+        inspectionItems: Array.isArray(record.inspectionItems) ? record.inspectionItems : [],
+        tyrePressures: record.tyrePressures || { front: "", rear: "", spare: "" },
+        tyreSizes: record.tyreSizes || { front: "", rear: "" },
+        additionalComments: String(record.additionalComments || ""),
+        bodywork: record.bodywork || { frontBumper: "", nearside: "", offside: "" },
+        technicianSignature: String(record.technicianSignature || ""),
+        date: String(record.date || ""),
+        createdAt:
+          record.createdAt instanceof Date ? record.createdAt.toISOString() : String(record.createdAt),
+        updatedAt:
+          record.updatedAt instanceof Date ? record.updatedAt.toISOString() : String(record.updatedAt),
+      })) as SavedHealthCheck[],
+    };
+  });
+
+export const deleteHealthCheck = createServerFn({ method: "POST" })
+  .validator((data: unknown) => data as { token: string; id: string })
+  .handler(async ({ data }) => {
+    if (!checkAuth(data.token)) throw new Error("Unauthorized");
+    if (!ObjectId.isValid(data.id)) throw new Error("Invalid health check ID");
+
+    const db = await getDb();
+    const result = await db
+      .collection("healthChecks")
+      .deleteOne({ _id: new ObjectId(data.id) });
+    if (!result.deletedCount) throw new Error("Health check not found");
+
+    return { success: true };
+  });
 
 // ── Security: Admin Authentication ────────────────────────────────────────────
 // CRITICAL: No fallback password - must be set via environment variable

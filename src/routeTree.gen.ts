@@ -16,6 +16,7 @@ import { Route as BlogRouteImport } from './routes/blog'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as ServicesRouteImport } from './routes/services'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
+import { Route as AdminHealthCheckRouteImport } from './routes/admin/health-check'
 import { Route as AdminInvoicesRouteImport } from './routes/admin/invoices'
 import { Route as AdminJobsRouteImport } from './routes/admin/jobs'
 import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
@@ -56,6 +57,11 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminHealthCheckRoute = AdminHealthCheckRouteImport.update({
+  id: '/health-check',
+  path: '/health-check',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminInvoicesRoute = AdminInvoicesRouteImport.update({
   id: '/invoices',
   path: '/invoices',
@@ -84,6 +90,7 @@ export interface FileRoutesByFullPath {
   '/blog': typeof BlogRouteWithChildren
   '/contact': typeof ContactRoute
   '/services': typeof ServicesRouteWithChildren
+  '/admin/health-check': typeof AdminHealthCheckRoute
   '/admin/invoices': typeof AdminInvoicesRoute
   '/admin/jobs': typeof AdminJobsRoute
   '/blog/$slug': typeof BlogSlugRoute
@@ -96,6 +103,7 @@ export interface FileRoutesByTo {
   '/blog': typeof BlogRouteWithChildren
   '/contact': typeof ContactRoute
   '/services': typeof ServicesRouteWithChildren
+  '/admin/health-check': typeof AdminHealthCheckRoute
   '/admin/invoices': typeof AdminInvoicesRoute
   '/admin/jobs': typeof AdminJobsRoute
   '/blog/$slug': typeof BlogSlugRoute
@@ -110,6 +118,7 @@ export interface FileRoutesById {
   '/blog': typeof BlogRouteWithChildren
   '/contact': typeof ContactRoute
   '/services': typeof ServicesRouteWithChildren
+  '/admin/health-check': typeof AdminHealthCheckRoute
   '/admin/invoices': typeof AdminInvoicesRoute
   '/admin/jobs': typeof AdminJobsRoute
   '/blog/$slug': typeof BlogSlugRoute
@@ -125,6 +134,7 @@ export interface FileRouteTypes {
     | '/blog'
     | '/contact'
     | '/services'
+    | '/admin/health-check'
     | '/admin/invoices'
     | '/admin/jobs'
     | '/blog/$slug'
@@ -137,6 +147,7 @@ export interface FileRouteTypes {
     | '/blog'
     | '/contact'
     | '/services'
+    | '/admin/health-check'
     | '/admin/invoices'
     | '/admin/jobs'
     | '/blog/$slug'
@@ -150,6 +161,7 @@ export interface FileRouteTypes {
     | '/blog'
     | '/contact'
     | '/services'
+    | '/admin/health-check'
     | '/admin/invoices'
     | '/admin/jobs'
     | '/blog/$slug'
@@ -217,6 +229,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminIndexRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/health-check': {
+      id: '/admin/health-check'
+      path: '/health-check'
+      fullPath: '/admin/health-check'
+      preLoaderRoute: typeof AdminHealthCheckRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/invoices': {
       id: '/admin/invoices'
       path: '/invoices'
@@ -249,12 +268,14 @@ declare module '@tanstack/react-router' {
 }
 
 interface AdminRouteChildren {
+  AdminHealthCheckRoute: typeof AdminHealthCheckRoute
   AdminInvoicesRoute: typeof AdminInvoicesRoute
   AdminJobsRoute: typeof AdminJobsRoute
   AdminIndexRoute: typeof AdminIndexRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
+  AdminHealthCheckRoute: AdminHealthCheckRoute,
   AdminInvoicesRoute: AdminInvoicesRoute,
   AdminJobsRoute: AdminJobsRoute,
   AdminIndexRoute: AdminIndexRoute,

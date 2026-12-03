@@ -41,7 +41,9 @@ function AdminPage() {
   const [unread, setUnread] = useState(0);
   const [loading, setLoading] = useState(false);
   const [selected, setSelected] = useState<Submission | null>(null);
-  const [activeTab, setActiveTab] = useState<"submissions" | "jobs" | "content">("submissions");
+  const [activeTab, setActiveTab] = useState<
+    "submissions" | "jobs" | "invoices" | "health-checks" | "content"
+  >("submissions");
 
   useEffect(() => {
     const t = getToken();
@@ -213,7 +215,7 @@ function AdminPage() {
 
         {/* Tabs */}
         <div className="mb-6 flex gap-2">
-          {(["submissions", "jobs", "invoices", "content"] as const).map((tab) => (
+          {(["submissions", "jobs", "invoices", "health-checks", "content"] as const).map((tab) => (
             <button
               key={tab}
               onClick={() => {
@@ -221,6 +223,8 @@ function AdminPage() {
                   window.location.href = "/admin/jobs";
                 } else if (tab === "invoices") {
                   window.location.href = "/admin/invoices";
+                } else if (tab === "health-checks") {
+                  window.location.href = "/admin/health-check";
                 } else {
                   setActiveTab(tab);
                 }
@@ -237,7 +241,9 @@ function AdminPage() {
                   ? "Job Management"
                   : tab === "invoices"
                     ? "Invoices"
-                    : "Site Content"}
+                    : tab === "health-checks"
+                      ? "Health Checks"
+                      : "Site Content"}
             </button>
           ))}
         </div>
